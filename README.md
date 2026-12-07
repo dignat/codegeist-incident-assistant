@@ -30,13 +30,19 @@ Requires Node 24 (`nvm use`).
 npm install
 forge lint
 forge deploy --non-interactive -e development
-forge install --non-interactive --site elizkatami.atlassian.net --product jira -e development
+forge install --non-interactive --site one-atlas-nsty.atlassian.net --product jira -e development
 ```
 
 Confluence is an optional product, so connect it after the Jira install:
 
 ```sh
-forge install --non-interactive -p Confluence -s elizkatami.atlassian.net -e development
+forge install --non-interactive -p Confluence -s one-atlas-nsty.atlassian.net -e development
 ```
 
 Use `forge tunnel` for live reload of code changes. Changes to `manifest.yml` need a redeploy, and scope changes need `forge install --upgrade`.
+
+## Test site
+
+Rovo is not available on free developer sites, so development uses the Forge demo site
+`one-atlas-nsty.atlassian.net` (enterprise Jira, Confluence, JSM and Rovo; expires 2027-03-07).
+Run `forge site provision` to see its status. Sample incident: `node scripts/create-sample-incident.mjs ITO`.

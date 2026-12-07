@@ -62,7 +62,8 @@ if (!projectKey) {
 // Prefer an "Incident" or "Bug" issue type; fall back to whatever exists.
 const meta = await jira(`/rest/api/3/issue/createmeta/${encodeURIComponent(projectKey)}/issuetypes`);
 const types = (meta.issueTypes || meta.values || []).filter((t) => !t.subtask);
-const pick = (name) => types.find((t) => t.name.toLowerCase() === name);
+// Service Management names built-in types like "[System] Incident".
+const pick = (name) => types.find((t) => t.name.replace(/^\[system\]\s*/i, '').toLowerCase() === name);
 const issueType = pick('incident') || pick('bug') || pick('task') || types[0];
 if (!issueType) throw new Error(`No usable issue types in project ${projectKey}.`);
 console.log(`Using issue type: ${issueType.name}`);
