@@ -4,7 +4,7 @@
  * an issue, a linked follow-up issue, a series of comments that read like an
  * incident channel, and status transitions.
  *
- * Usage (Node 24, no dependencies):
+ * Usage (Node 24, no dependencies). Put the three variables in app/.env or export them:
  *   export JIRA_SITE=elizkatami.atlassian.net
  *   export JIRA_EMAIL=you@example.com
  *   export JIRA_API_TOKEN=...            # id.atlassian.com/manage-profile/security/api-tokens
@@ -13,6 +13,12 @@
  *
  * Credentials are read from the environment only and never written anywhere.
  */
+
+// Node does not read .env automatically; load it from the app root if present.
+// Variables already set in the shell take precedence.
+import { existsSync } from 'node:fs';
+const envFile = new URL('../.env', import.meta.url);
+if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const { JIRA_SITE, JIRA_EMAIL, JIRA_API_TOKEN } = process.env;
 const projectKey = process.argv[2];
