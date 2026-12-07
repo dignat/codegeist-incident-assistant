@@ -1,6 +1,6 @@
-# Incident Postmortem (Codegeist 2026, Apps for Software Teams)
+# Incident Assistant (Codegeist 2026, Apps for Software Teams)
 
-A Forge app that turns a Jira incident into a blameless postmortem using a Rovo agent and publishes it to Confluence.
+A Forge app with a Rovo agent that turns a Jira incident into a blameless postmortem, builds response playbooks from past resolved incidents, and publishes both to Confluence.
 
 ## How it works
 
@@ -8,6 +8,8 @@ A Forge app that turns a Jira incident into a blameless postmortem using a Rovo 
 2. The button opens Rovo chat with the **Postmortem Writer** agent.
 3. The agent calls `get-incident-details` to read the issue, comments, status history and linked issues, then drafts the postmortem in chat.
 4. After the user approves the draft and picks a space, the agent calls `create-postmortem-page` to publish it to Confluence.
+
+Playbooks: the **Create playbook from similar incidents** button (or a chat request like "create a playbook for connection pool incidents") makes the agent call `find-similar-incidents`, which searches resolved Jira issues with JQL, then draft a playbook whose every step cites the incidents it came from. `create-playbook-page` publishes it.
 
 All API calls use `asUser()`, so users only see and create what their own permissions allow.
 
@@ -19,7 +21,8 @@ All API calls use `asUser()`, so users only see and create what their own permis
 | `prompts/agent-prompt.txt` | Rovo agent behaviour |
 | `src/frontend/index.jsx` | Issue panel (UI Kit) |
 | `src/actions/jira.js` | `get-incident-details` action |
-| `src/actions/confluence.js` | `list-confluence-spaces`, `create-postmortem-page` actions |
+| `src/actions/similar.js` | `find-similar-incidents` action (JQL search, input sanitising, de-duplication) |
+| `src/actions/confluence.js` | `list-confluence-spaces`, `create-postmortem-page`, `create-playbook-page` actions |
 | `src/actions/adf.js` | Converts Jira rich text (ADF) to plain text |
 
 ## Develop
@@ -45,4 +48,4 @@ Use `forge tunnel` for live reload of code changes. Changes to `manifest.yml` ne
 
 Rovo is not available on free developer sites, so development uses the Forge demo site
 `one-atlas-nsty.atlassian.net` (enterprise Jira, Confluence, JSM and Rovo; expires 2027-03-07).
-Run `forge site provision` to see its status. Sample incident: `node scripts/create-sample-incident.mjs ITO`.
+Run `forge site provision` to see its status. Sample incident: `node scripts/create-sample-incident.mjs ITO`. Related past incidents for playbooks: `node scripts/create-sample-incident.mjs ITO --past`.

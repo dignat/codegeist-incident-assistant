@@ -9,7 +9,7 @@ const ISSUE_KEY_PATTERN = /^[A-Z][A-Z0-9_]+-\d+$/;
  * so we validate it and fall back to the issue the user is viewing, which
  * Forge passes deterministically in `payload.context.jira`.
  */
-const resolveIssueKey = (payload) => {
+export const resolveIssueKey = (payload) => {
   const fromInput = (payload.issueKey || '').trim().toUpperCase();
   if (ISSUE_KEY_PATTERN.test(fromInput)) return fromInput;
 

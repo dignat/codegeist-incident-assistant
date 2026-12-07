@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { Button, SectionMessage, Stack, Text, useProductContext } from '@forge/react';
+import ForgeReconciler, { Button, ButtonGroup, SectionMessage, Stack, Text, useProductContext } from '@forge/react';
 import { rovo } from '@forge/bridge';
 
 // Must match the rovo:agent entry in manifest.yml.
-const AGENT = { type: 'forge', agentKey: 'postmortem-agent', agentName: 'Postmortem Writer' };
+const AGENT = { type: 'forge', agentKey: 'postmortem-agent', agentName: 'Incident Assistant' };
 
 const App = () => {
   const context = useProductContext();
@@ -24,10 +24,11 @@ const App = () => {
       });
   }, []);
 
-  const openAgent = async () => {
+  // Open Rovo chat with the agent and a ready-made prompt for this issue.
+  const openAgent = async (prompt) => {
     try {
       setErrorText(null);
-      await rovo.open({ ...AGENT, prompt: `Write a postmortem for incident ${issueKey}` });
+      await rovo.open({ ...AGENT, prompt });
     } catch (error) {
       setErrorText(`Could not open Rovo: ${error?.message || error}`);
     }
@@ -35,7 +36,7 @@ const App = () => {
 
   return (
     <Stack space="space.150">
-      <Text>Draft a blameless postmortem from this issue's history, comments and linked issues, then publish it to Confluence.</Text>
+      <Text>Draft a blameless postmortem from this issue, or build a response playbook from similar resolved incidents. Both can be published to Confluence.</Text>
 
       {rovoState === 'disabled' && (
         <SectionMessage appearance="warning" title="Rovo reports it is not enabled here">
@@ -48,9 +49,21 @@ const App = () => {
         </SectionMessage>
       )}
 
-      <Button appearance="primary" isDisabled={!issueKey || rovoState === 'checking'} onClick={openAgent}>
-        Generate postmortem with Rovo
-      </Button>
+      <ButtonGroup>
+        <Button
+          appearance="primary"
+          isDisabled={!issueKey || rovoState === 'checking'}
+          onClick={() => openAgent(`Write a postmortem for incident ${issueKey}`)}
+        >
+          Generate postmortem with Rovo
+        </Button>
+        <Button
+          isDisabled={!issueKey || rovoState === 'checking'}
+          onClick={() => openAgent(`Create a playbook from resolved incidents similar to ${issueKey}`)}
+        >
+          Create playbook from similar incidents
+        </Button>
+      </ButtonGroup>
     </Stack>
   );
 };

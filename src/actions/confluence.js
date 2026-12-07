@@ -44,10 +44,12 @@ export const listConfluenceSpaces = async (payload) => {
     .map((s) => ({ key: s.key, name: s.name }));
 };
 
-/** Rovo action: create-postmortem-page. */
-export const createPostmortemPage = async (payload) => {
-  const { spaceKey, issueKey, title, summary, impact, timeline, rootCause, actionItems } = payload;
-
+/**
+ * Create a Confluence page from storage-format XHTML. Shared by the
+ * postmortem and playbook actions. Runs as the user, so Confluence checks
+ * that they may create pages in the space.
+ */
+const createPage = async (spaceKey, title, body) => {
   // The v2 pages API needs the numeric space id, so look it up by key.
   const spaceResponse = await api
     .asUser()
@@ -59,15 +61,6 @@ export const createPostmortemPage = async (payload) => {
   if (!space) {
     return { error: `No Confluence space with key ${spaceKey} was found, or the user cannot see it.` };
   }
-
-  const body = [
-    `<p><strong>Incident:</strong> ${escapeXml(issueKey)}</p>`,
-    '<h2>Summary</h2>', paragraphs(summary),
-    '<h2>Impact</h2>', paragraphs(impact),
-    '<h2>Timeline</h2>', bulletList(timeline),
-    '<h2>Root cause and contributing factors</h2>', paragraphs(rootCause),
-    '<h2>Action items</h2>', bulletList(actionItems),
-  ].join('');
 
   const createResponse = await api.asUser().requestConfluence(route`/wiki/api/v2/pages`, {
     method: 'POST',
@@ -91,4 +84,38 @@ export const createPostmortemPage = async (payload) => {
     title: page.title,
     url: page._links?.base && page._links?.webui ? `${page._links.base}${page._links.webui}` : null,
   };
+};
+
+/** Rovo action: create-postmortem-page. */
+export const createPostmortemPage = async (payload) => {
+  const { spaceKey, issueKey, title, summary, impact, timeline, rootCause, actionItems } = payload;
+
+  const body = [
+    `<p><strong>Incident:</strong> ${escapeXml(issueKey)}</p>`,
+    '<h2>Summary</h2>', paragraphs(summary),
+    '<h2>Impact</h2>', paragraphs(impact),
+    '<h2>Timeline</h2>', bulletList(timeline),
+    '<h2>Root cause and contributing factors</h2>', paragraphs(rootCause),
+    '<h2>Action items</h2>', bulletList(actionItems),
+  ].join('');
+
+  return createPage(spaceKey, title, body);
+};
+
+/** Rovo action: create-playbook-page. */
+export const createPlaybookPage = async (payload) => {
+  const { spaceKey, title, appliesTo, firstChecks, diagnosis, fixes, escalation, prevention, sourceIncidents } = payload;
+
+  const body = [
+    '<p><em>Generated from past resolved incidents. Review before relying on it in production.</em></p>',
+    '<h2>When to use this playbook</h2>', paragraphs(appliesTo),
+    '<h2>First checks (first 5 minutes)</h2>', bulletList(firstChecks),
+    '<h2>Diagnosis</h2>', bulletList(diagnosis),
+    '<h2>Proven fixes</h2>', bulletList(fixes),
+    '<h2>Escalation</h2>', bulletList(escalation),
+    '<h2>Prevention</h2>', bulletList(prevention),
+    '<h2>Based on these incidents</h2>', bulletList(sourceIncidents),
+  ].join('');
+
+  return createPage(spaceKey, title, body);
 };

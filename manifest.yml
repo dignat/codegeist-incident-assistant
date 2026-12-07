@@ -13,16 +13,20 @@ modules:
   # The Rovo agent. Its behaviour lives in prompts/agent-prompt.txt.
   rovo:agent:
     - key: postmortem-agent
-      name: Postmortem Writer
-      description: Turns a Jira incident into a blameless postmortem draft and publishes it to Confluence.
+      name: Incident Assistant
+      description: Writes blameless postmortems for Jira incidents and builds response playbooks from past resolved incidents, then publishes them to Confluence.
       prompt: resource:agent-prompt;agent-prompt.txt
       conversationStarters:
         - Write a postmortem for this incident
         - Summarise the timeline of this incident
+        - Create a playbook from incidents similar to this one
+        - Create a playbook for database connection incidents
       actions:
         - get-incident-details
+        - find-similar-incidents
         - list-confluence-spaces
         - create-postmortem-page
+        - create-playbook-page
 
   # Actions are Forge functions the agent can call.
   action:
@@ -40,6 +44,31 @@ modules:
           type: string
           required: false
           description: The Jira issue key, for example INC-42. Leave empty to use the issue the user is viewing.
+    - key: find-similar-incidents
+      name: Find similar resolved incidents
+      function: findSimilarIncidents
+      actionVerb: GET
+      description: |
+        Search Jira for past resolved incidents, either about a topic the user
+        describes or similar to a given incident. Returns up to 10 incidents with
+        their description, latest comments and follow-up issues. Use this before
+        writing a playbook.
+      inputs:
+        topic:
+          title: Topic
+          type: string
+          required: false
+          description: Keywords describing the kind of incident, for example "payments database connection pool". Leave empty to search for incidents similar to issueKey.
+        issueKey:
+          title: Reference issue key
+          type: string
+          required: false
+          description: Find incidents similar to this issue. Leave empty to use the issue the user is viewing.
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Limit the search to one Jira project, for example ITO.
     - key: list-confluence-spaces
       name: List Confluence spaces
       function: listConfluenceSpaces
@@ -102,11 +131,69 @@ modules:
           required: true
           description: One action item per line.
 
+    - key: create-playbook-page
+      name: Create playbook page
+      function: createPlaybookPage
+      actionVerb: CREATE
+      description: |
+        Publish an approved incident response playbook as a new Confluence page.
+        Only call this after the user has reviewed the playbook and confirmed the space.
+      inputs:
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: true
+          description: Key of the Confluence space to create the page in.
+        title:
+          title: Page title
+          type: string
+          required: true
+          description: Title of the playbook, for example "Playbook - Payments DB connection exhaustion".
+        appliesTo:
+          title: When to use
+          type: string
+          required: true
+          description: Symptoms, alerts and services that indicate this playbook applies.
+        firstChecks:
+          title: First checks
+          type: string
+          required: true
+          description: One check per line for the first five minutes.
+        diagnosis:
+          title: Diagnosis steps
+          type: string
+          required: true
+          description: One step per line to confirm the cause.
+        fixes:
+          title: Proven fixes
+          type: string
+          required: true
+          description: One fix per line, each citing the incident keys where it worked.
+        escalation:
+          title: Escalation
+          type: string
+          required: true
+          description: One line per escalation rule (when, to whom).
+        prevention:
+          title: Prevention
+          type: string
+          required: true
+          description: One preventive measure per line.
+        sourceIncidents:
+          title: Source incidents
+          type: string
+          required: true
+          description: One line per incident used, formatted as "KEY - summary".
+
   function:
     - key: resolver
       handler: index.handler
     - key: getIncidentDetails
       handler: index.getIncidentDetails
+    - key: findSimilarIncidents
+      handler: index.findSimilarIncidents
+    - key: createPlaybookPage
+      handler: index.createPlaybookPage
     - key: listConfluenceSpaces
       handler: index.listConfluenceSpaces
     - key: createPostmortemPage
