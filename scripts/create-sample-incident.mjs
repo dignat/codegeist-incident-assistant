@@ -129,15 +129,31 @@ try {
 // Walk the incident through the workflow (e.g. To Do -> In Progress -> Done)
 // so the status history has entries. Workflows differ, so we just take the
 // next available forward transition a few times.
-const visited = new Set();
-for (let step = 0; step < 3; step++) {
-  const { transitions } = await jira(`/rest/api/3/issue/${incident.key}/transitions`);
-  const next = transitions.find((t) => !visited.has(t.to.name) && /progress|done|resolved|closed/i.test(t.to.name));
-  if (!next) break;
-  await jira(`/rest/api/3/issue/${incident.key}/transitions`, { method: 'POST', body: JSON.stringify({ transition: { id: next.id } }) });
-  visited.add(next.to.name);
-  console.log(`Moved to "${next.to.name}"`);
-  if (/done|resolved|closed/i.test(next.to.name)) break;
-}
+await walkWorkflow(incident.key);
 
 console.log(`\nDone: ${base}/browse/${incident.key}`);
+
+/**
+ * Workflows differ per project (software vs service management), so instead
+ * of matching status names we use status categories: visit new "in progress"
+ * statuses first, then finish on a "done" status.
+ */
+async function walkWorkflow(issueKey) {
+  const visited = new Set();
+  for (let step = 0; step < 6; step++) {
+    const { transitions } = await jira(`/rest/api/3/issue/${issueKey}/transitions`);
+    // Skip side-tracks like "Pending on reporter", "Backlog" or "Cancelled".
+    const fresh = transitions.filter(
+      (t) => !visited.has(t.to.name) && !/pending|waiting|backlog|cancel/i.test(`${t.name} ${t.to.name}`)
+    );
+    const isDone = (t) => t.to.statusCategory?.key === 'done';
+    const isActive = (t) => t.to.statusCategory?.key === 'indeterminate';
+    // Prefer resolving once the issue has been "in progress" at least once.
+    const next = visited.size > 0 ? fresh.find(isDone) || fresh.find(isActive) : fresh.find(isActive) || fresh.find(isDone);
+    if (!next) break;
+    await jira(`/rest/api/3/issue/${issueKey}/transitions`, { method: 'POST', body: JSON.stringify({ transition: { id: next.id } }) });
+    visited.add(next.to.name);
+    console.log(`Moved to "${next.to.name}"`);
+    if (next.to.statusCategory?.key === 'done') break;
+  }
+}
