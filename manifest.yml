@@ -1,21 +1,140 @@
 modules:
+  # Panel shown on every Jira issue. Its button opens Rovo chat with the
+  # postmortem agent and a pre-filled prompt for the current issue.
   jira:issuePanel:
-    - key: codegeist-app-hello-world-issue-panel
+    - key: postmortem-issue-panel
       resource: main
       resolver:
         function: resolver
       render: native
-      title: codegeist-app
+      title: Incident Postmortem
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  # The Rovo agent. Its behaviour lives in prompts/agent-prompt.txt.
+  rovo:agent:
+    - key: postmortem-agent
+      name: Postmortem Writer
+      description: Turns a Jira incident into a blameless postmortem draft and publishes it to Confluence.
+      prompt: resource:agent-prompt;agent-prompt.txt
+      conversationStarters:
+        - Write a postmortem for this incident
+        - Summarise the timeline of this incident
+      actions:
+        - get-incident-details
+        - list-confluence-spaces
+        - create-postmortem-page
+
+  # Actions are Forge functions the agent can call.
+  action:
+    - key: get-incident-details
+      name: Get incident details
+      function: getIncidentDetails
+      actionVerb: GET
+      description: |
+        Fetch everything about a Jira incident issue: summary, description, status,
+        priority, people, comments, status-change history and linked issues.
+        Use this before writing any postmortem.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key, for example INC-42. Leave empty to use the issue the user is viewing.
+    - key: list-confluence-spaces
+      name: List Confluence spaces
+      function: listConfluenceSpaces
+      actionVerb: GET
+      description: |
+        List the Confluence spaces the user can see, so they can choose where
+        the postmortem page should be published.
+      inputs:
+        query:
+          title: Space name filter
+          type: string
+          required: false
+          description: Optional text to filter spaces by name or key.
+    - key: create-postmortem-page
+      name: Create postmortem page
+      function: createPostmortemPage
+      actionVerb: CREATE
+      description: |
+        Publish the approved postmortem as a new Confluence page. Only call this
+        after the user has reviewed the draft and confirmed the target space.
+      inputs:
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: true
+          description: Key of the Confluence space to create the page in.
+        issueKey:
+          title: Incident issue key
+          type: string
+          required: true
+          description: The Jira issue key of the incident this postmortem is about.
+        title:
+          title: Page title
+          type: string
+          required: true
+          description: Title of the postmortem page.
+        summary:
+          title: Summary
+          type: string
+          required: true
+          description: Two to four sentence summary of what happened.
+        impact:
+          title: Impact
+          type: string
+          required: true
+          description: Who and what was affected, and for how long.
+        timeline:
+          title: Timeline
+          type: string
+          required: true
+          description: One event per line, formatted as "YYYY-MM-DD HH:MM - event".
+        rootCause:
+          title: Root cause
+          type: string
+          required: true
+          description: The underlying cause and contributing factors.
+        actionItems:
+          title: Action items
+          type: string
+          required: true
+          description: One action item per line.
+
   function:
     - key: resolver
       handler: index.handler
+    - key: getIncidentDetails
+      handler: index.getIncidentDetails
+    - key: listConfluenceSpaces
+      handler: index.listConfluenceSpaces
+    - key: createPostmortemPage
+      handler: index.createPostmortemPage
+
 resources:
   - key: main
     path: src/frontend/index.jsx
+  - key: agent-prompt
+    path: prompts
+
+permissions:
+  scopes:
+    - read:jira-work
+    - read:space:confluence
+    - read:page:confluence
+    - write:page:confluence
+
 app:
   runtime:
     name: nodejs24.x
     memoryMB: 256
     architecture: arm64
   id: ari:cloud:ecosystem::app/ea30639a-d866-4d06-b5b0-89f3a5972c67
+  # Jira is required (install there first); Confluence is optional and is
+  # connected after install. This cannot be changed after the first deploy.
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false

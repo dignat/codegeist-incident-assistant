@@ -1,39 +1,38 @@
-# Forge Hello World
+# Incident Postmortem (Codegeist 2026, Apps for Software Teams)
 
-This project contains a Forge app written in Javascript that displays `Hello World!` in a Jira issue panel. 
+A Forge app that turns a Jira incident into a blameless postmortem using a Rovo agent and publishes it to Confluence.
 
-See [developer.atlassian.com/platform/forge/](https://developer.atlassian.com/platform/forge) for documentation and tutorials explaining Forge.
+## How it works
 
-## Requirements
+1. On a Jira issue, the **Incident Postmortem** panel has a **Generate postmortem with Rovo** button.
+2. The button opens Rovo chat with the **Postmortem Writer** agent.
+3. The agent calls `get-incident-details` to read the issue, comments, status history and linked issues, then drafts the postmortem in chat.
+4. After the user approves the draft and picks a space, the agent calls `create-postmortem-page` to publish it to Confluence.
 
-See [Set up Forge](https://developer.atlassian.com/platform/forge/set-up-forge/) for instructions to get set up.
+All API calls use `asUser()`, so users only see and create what their own permissions allow.
 
-## Quick start
+## Layout
 
-- Modify your app frontend by editing the `src/frontend/index.jsx` file.
+| Path | Purpose |
+| --- | --- |
+| `manifest.yml` | Modules, scopes, Jira (required) + Confluence (optional) compatibility |
+| `prompts/agent-prompt.txt` | Rovo agent behaviour |
+| `src/frontend/index.jsx` | Issue panel (UI Kit) |
+| `src/actions/jira.js` | `get-incident-details` action |
+| `src/actions/confluence.js` | `list-confluence-spaces`, `create-postmortem-page` actions |
+| `src/actions/adf.js` | Converts Jira rich text (ADF) to plain text |
 
-- Modify your app backend by editing the `src/resolvers/index.js` file to define resolver functions. See [Forge resolvers](https://developer.atlassian.com/platform/forge/runtime-reference/custom-ui-resolver/) for documentation on resolver functions.
+## Develop
 
-- Build and deploy your app by running:
+Requires Node 24 (`nvm use`).
+
+```sh
+npm install
+forge lint
+forge deploy --non-interactive -e development
+forge install --non-interactive --site elizkatami.atlassian.net --product jira -e development
 ```
-forge deploy
-```
 
-- Install your app in an Atlassian site by running:
-```
-forge install
-```
+Then connect Confluence from the app's page in the Developer Console (Distribution / installation), since Confluence is an optional product.
 
-- Develop your app by running `forge tunnel` to proxy invocations locally:
-```
-forge tunnel
-```
-
-### Notes
-- Use the `forge deploy` command when you want to persist code changes.
-- Use the `forge install` command when you want to install the app on a new site.
-- Once the app is installed on a site, the site picks up the new app changes you deploy without needing to rerun the install command.
-
-## Support
-
-See [Get help](https://developer.atlassian.com/platform/forge/get-help/) for how to get help and provide feedback.
+Use `forge tunnel` for live reload of code changes. Changes to `manifest.yml` need a redeploy, and scope changes need `forge install --upgrade`.
