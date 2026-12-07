@@ -67,6 +67,13 @@ export const getIncidentDetails = async (payload) => {
     };
   });
 
+  // Many sites never set a resolution, which leaves resolutiondate empty.
+  // If the issue sits in a "done" status, use the last status change instead.
+  const isDone = f.status?.statusCategory?.key === 'done';
+  const lastStatusChange = statusChanges.reduce((latest, c) => (!latest || c.at > latest ? c.at : latest), null);
+  const resolved = f.resolutiondate || (isDone ? lastStatusChange : null);
+  const resolvedSource = f.resolutiondate ? 'resolution date' : resolved ? 'last status change' : null;
+
   return {
     key: issue.key,
     summary: f.summary,
@@ -77,7 +84,8 @@ export const getIncidentDetails = async (payload) => {
     labels: f.labels,
     created: f.created,
     updated: f.updated,
-    resolved: f.resolutiondate,
+    resolved,
+    resolvedSource,
     assignee: f.assignee?.displayName,
     reporter: f.reporter?.displayName,
     statusChanges,
