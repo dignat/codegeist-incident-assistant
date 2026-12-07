@@ -33,6 +33,6 @@ forge deploy --non-interactive -e development
 forge install --non-interactive --site elizkatami.atlassian.net --product jira -e development
 ```
 
-Then connect Confluence from the app's page in the Developer Console (Distribution / installation), since Confluence is an optional product.
+Confluence is an optional product, so it has to be connected after the Jira install (TODO: confirm the exact step on first deploy).
 
 Use `forge tunnel` for live reload of code changes. Changes to `manifest.yml` need a redeploy, and scope changes need `forge install --upgrade`.
