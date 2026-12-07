@@ -1,4 +1,5 @@
 import api, { route } from '@forge/api';
+import { resolveIssueKey } from './jira';
 
 /**
  * Text from the LLM goes into Confluence storage format (XHTML), so every
@@ -86,12 +87,45 @@ const createPage = async (spaceKey, title, body) => {
   };
 };
 
+/**
+ * The LLM supplies the issue key and can get it wrong (for example a key
+ * from earlier in the chat). Confirm it exists in Jira and fall back to the
+ * issue the user is viewing; return null if neither resolves.
+ */
+const verifyIssue = async (payload) => {
+  const candidates = [resolveIssueKey(payload), payload.context?.jira?.issueKey]
+    .filter(Boolean)
+    .map(String);
+  for (const key of [...new Set(candidates)]) {
+    const response = await api.asUser().requestJira(route`/rest/api/3/issue/${key}?fields=summary`);
+    if (response.ok) {
+      const issue = await response.json();
+      const siteUrl = payload.context?.jira?.url ? new URL(payload.context.jira.url).origin : null;
+      return { key: issue.key, url: siteUrl ? `${siteUrl}/browse/${issue.key}` : null };
+    }
+  }
+  return null;
+};
+
 /** Rovo action: create-postmortem-page. */
 export const createPostmortemPage = async (payload) => {
-  const { spaceKey, issueKey, title, summary, impact, timeline, rootCause, actionItems } = payload;
+  const { spaceKey, summary, impact, timeline, rootCause, actionItems } = payload;
+
+  const issue = await verifyIssue(payload);
+  if (!issue) {
+    return { error: `Issue ${payload.issueKey} was not found on this site. Call get-incident-details again and use the key it returns.` };
+  }
+  // Correct the key in the title too if the agent used a wrong one.
+  const title = payload.issueKey && payload.issueKey !== issue.key
+    ? String(payload.title).split(payload.issueKey).join(issue.key)
+    : payload.title;
+
+  const incidentRef = issue.url
+    ? `<a href="${escapeXml(issue.url)}">${escapeXml(issue.key)}</a>`
+    : escapeXml(issue.key);
 
   const body = [
-    `<p><strong>Incident:</strong> ${escapeXml(issueKey)}</p>`,
+    `<p><strong>Incident:</strong> ${incidentRef}</p>`,
     '<h2>Summary</h2>', paragraphs(summary),
     '<h2>Impact</h2>', paragraphs(impact),
     '<h2>Timeline</h2>', bulletList(timeline),
