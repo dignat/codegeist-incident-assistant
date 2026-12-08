@@ -49,3 +49,12 @@ Use `forge tunnel` for live reload of code changes. Changes to `manifest.yml` ne
 Rovo is not available on free developer sites, so development uses the Forge demo site
 `one-atlas-nsty.atlassian.net` (enterprise Jira, Confluence, JSM and Rovo; expires 2027-03-07).
 Run `forge site provision` to see its status. Sample incident: `node scripts/create-sample-incident.mjs ITO`. Related past incidents for playbooks: `node scripts/create-sample-incident.mjs ITO --past`.
+
+## MCP tools
+
+All five actions are also exposed as MCP tools through a `rovo:mcp` module:
+
+- **Rovo Studio:** create a custom agent, then **Tools → Add tools → Connected apps → Incident Assistant**.
+- **External MCP clients** (Claude Code, Cursor, etc.): a site admin first enables the tools in **Atlassian Administration → Apps → Sites → your site → Connected apps → Incident Assistant**. Then add `https://mcp.atlassian.com/forge/ea30639a-d866-4d06-b5b0-89f3a5972c67` as a remote MCP server and complete the OAuth consent.
+
+[`skills/incident-assistant/SKILL.md`](skills/incident-assistant/SKILL.md) teaches third-party agents the postmortem and playbook workflows, including the rule to publish only after explicit user approval.

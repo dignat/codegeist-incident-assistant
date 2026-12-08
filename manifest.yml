@@ -28,16 +28,29 @@ modules:
         - create-postmortem-page
         - create-playbook-page
 
-  # Actions are Forge functions the agent can call.
+  # Exposes the same actions as MCP tools: to custom agents in Rovo Studio,
+  # and (once a site admin enables it) to external MCP clients at
+  # https://mcp.atlassian.com/forge/ea30639a-d866-4d06-b5b0-89f3a5972c67
+  rovo:mcp:
+    - key: incident-assistant-mcp
+      name: Incident Assistant MCP
+      tools:
+        - get-incident-details
+        - find-similar-incidents
+        - list-confluence-spaces
+        - create-postmortem-page
+        - create-playbook-page
+
+  # Actions are Forge functions the agent (and MCP clients) can call.
   action:
     - key: get-incident-details
       name: Get incident details
       function: getIncidentDetails
       actionVerb: GET
       description: |
-        Fetch everything about a Jira incident issue: summary, description, status,
-        priority, people, comments, status-change history and linked issues.
-        Use this before writing any postmortem.
+        Fetch a Jira incident's summary, description, status, people, comments,
+        status history and linked issues. Use before writing a postmortem.
+        Outside an issue view (e.g. an external MCP client) pass the issue key.
       inputs:
         issueKey:
           title: Issue key
@@ -87,8 +100,9 @@ modules:
       function: createPostmortemPage
       actionVerb: CREATE
       description: |
-        Publish the approved postmortem as a new Confluence page. Only call this
-        after the user has reviewed the draft and confirmed the target space.
+        Publish an approved postmortem as a new Confluence page. Only call after
+        the user reviewed the full draft and explicitly confirmed the space.
+        Use the issue key returned by get-incident-details.
       inputs:
         spaceKey:
           title: Confluence space key
@@ -136,8 +150,9 @@ modules:
       function: createPlaybookPage
       actionVerb: CREATE
       description: |
-        Publish an approved incident response playbook as a new Confluence page.
-        Only call this after the user has reviewed the playbook and confirmed the space.
+        Publish an approved incident playbook as a new Confluence page. Only call
+        after the user reviewed the full playbook and explicitly confirmed the
+        space. Every fix must cite incident keys from find-similar-incidents.
       inputs:
         spaceKey:
           title: Confluence space key
@@ -218,6 +233,12 @@ app:
     memoryMB: 256
     architecture: arm64
   id: ari:cloud:ecosystem::app/ea30639a-d866-4d06-b5b0-89f3a5972c67
+  # Discovery metadata for Rovo skills and MCP tools (required for rovo:mcp
+  # apps from 5 January 2027). The tag (max 8 chars) may prefix tool names.
+  rovo:
+    tag: incident
+    description: Postmortems and playbooks from Jira incidents, published to Confluence
+    keywords: ["incident", "postmortem", "playbook", "runbook", "sre"]
   # Jira is required (install there first); Confluence is optional and is
   # connected after install. This cannot be changed after the first deploy.
   compatibility:
