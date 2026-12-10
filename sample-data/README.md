@@ -6,8 +6,8 @@
 | --- | --- | --- |
 | 1 | **Checkout API 500s for EU customers** (7 timeline comments) | Postmortem |
 | 2–4 | Three past incidents caused by **database connection pool exhaustion** (traffic peak, lost config override, runaway query) | Playbook from incident 1 |
-| 5–6 | Two incidents caused by **expired certificates** (public gateway, internal mTLS) | A second, different playbook |
-| 101–106 | Follow-up tasks, each linked to its incident with "Relates" | Shown as prevention items |
+| 5–7 | Three incidents caused by **expired certificates** (public gateway, internal mTLS, SMTP relay) | A second, different playbook from incident 5 |
+| 101–107 | Follow-up tasks, each linked to its incident with "Relates" | Shown as prevention items |
 
 Incidents are `Bug` issues with status `Done`; follow-ups are `Task` issues with status `To Do`. Each comment begins with its time (for example `09:14 UTC - ...`), because imported comments get the import date.
 
@@ -41,7 +41,7 @@ The incidents must end up in a **done** status. The playbook search only looks a
 1. Open the imported **Checkout API returning 500 errors for EU customers** issue.
 2. In the **Incident Postmortem** panel, click **Generate postmortem with Rovo**.
 3. Click **Create playbook from similar incidents**. The agent should find the three connection-pool incidents.
-4. Open **Public API returning TLS errors after gateway certificate expired** and click **Create playbook from similar incidents** again. This time it should find the other certificate incident, which shows the search follows the actual cause rather than one fixed demo path.
+4. Open **Public API returning TLS errors after gateway certificate expired** and click **Create playbook from similar incidents** again. This time it should find the other two certificate incidents and none of the connection-pool ones, which shows the search follows the actual cause rather than one fixed demo path.
 
 The search index can take a minute to include newly imported issues.
 

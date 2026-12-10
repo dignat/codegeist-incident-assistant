@@ -12,6 +12,7 @@
  *   node scripts/create-sample-incident.mjs              # lists projects
  *   node scripts/create-sample-incident.mjs ITO          # creates the main incident
  *   node scripts/create-sample-incident.mjs ITO --past   # creates 3 related past incidents (for playbooks)
+ *   node scripts/create-sample-incident.mjs ITO --cert   # creates 3 certificate-expiry incidents (a second failure mode)
  *
  * Credentials are read from the environment only and never written anywhere.
  */
@@ -25,6 +26,7 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 const { JIRA_SITE, JIRA_EMAIL, JIRA_API_TOKEN } = process.env;
 const projectKey = process.argv[2];
 const createPast = process.argv.includes('--past');
+const createCert = process.argv.includes('--cert');
 
 if (!JIRA_SITE || !JIRA_EMAIL || !JIRA_API_TOKEN) {
   console.error('Set JIRA_SITE, JIRA_EMAIL and JIRA_API_TOKEN first (see the header of this file).');
@@ -147,6 +149,71 @@ const PAST_INCIDENTS = [
   },
 ];
 
+// A second, unrelated failure mode (expired certificates). Start a playbook
+// from the first one: the other two should be found, the pool incidents not.
+const CERT_INCIDENTS = [
+  {
+    summary: 'Public API returning TLS errors after gateway certificate expired',
+    labels: ['incident', 'sev1', 'api-gateway', 'certificate'],
+    description: [
+      'All public API clients failing TLS handshakes from 00:00 UTC.',
+      'Alert: synthetic-api-check failing in all regions; mobile app login errors spiking.',
+    ],
+    comments: [
+      '00:07 UTC - On-call paged. Synthetic checks failing everywhere with "certificate has expired".',
+      '00:12 UTC - Confirmed the api-gateway TLS certificate expired at 00:00 UTC. Auto-renewal job had been failing silently for 3 weeks after a DNS provider credential rotation.',
+      '00:18 UTC - Issued a new certificate manually with the certificate tooling and deployed it to the gateway.',
+      '00:24 UTC - Handshakes succeeding again. Error rate back to baseline.',
+      'Impact: public API and mobile login unavailable for 24 minutes.',
+      'Root cause: renewal job failures were not alerted on; no expiry monitoring on the certificate itself.',
+    ],
+    followUp: {
+      summary: 'Alert 21 days before any public certificate expires',
+      description: 'Add certificate-expiry monitoring for every public endpoint, independent of the renewal job.',
+    },
+  },
+  {
+    summary: 'Internal service calls failing after mTLS certificate expiry',
+    labels: ['incident', 'sev2', 'certificate', 'service-mesh'],
+    description: [
+      '[Past incident, 2026-10-20] inventory-service calls to pricing-service failing with handshake errors from 06:30 UTC.',
+      'Alert: inventory-service-5xx-rate.',
+    ],
+    comments: [
+      '06:34 UTC - On-call acknowledged. inventory-service seeing 100% failures calling pricing-service.',
+      '06:41 UTC - Errors show "x509: certificate has expired" on the pricing-service client certificate.',
+      '06:45 UTC - The mesh issued a 90-day certificate at the last manual rotation; it was never added to automatic rotation.',
+      '06:50 UTC - Rotated the certificate and restarted pricing-service pods.',
+      '06:55 UTC - Calls succeeding. Impact: stock levels stale for 25 minutes, ~80 orders needed manual review.',
+      'Root cause: manually issued certificate outside automatic rotation; no expiry alert.',
+    ],
+    followUp: {
+      summary: 'Move all mesh certificates to automatic rotation',
+      description: 'Find manually issued certificates and enrol them in automatic rotation; alert on any that remain.',
+    },
+  },
+  {
+    summary: 'Email notifications failing after SMTP relay certificate expired',
+    labels: ['incident', 'sev3', 'notifications', 'certificate'],
+    description: [
+      '[Past incident, 2026-06-11] notification-service unable to send email from 13:00 UTC; password resets and order confirmations queued.',
+      'Alert: email-queue-depth above 10,000.',
+    ],
+    comments: [
+      '13:22 UTC - On-call paged by queue-depth alert. notification-service logs show STARTTLS handshake failures to the SMTP relay.',
+      '13:30 UTC - SMTP relay certificate expired at 13:00 UTC. It was installed by hand two years ago and not tracked in the certificate inventory.',
+      '13:41 UTC - Installed a renewed certificate on the relay and restarted it.',
+      '13:45 UTC - Queue draining; all queued emails sent by 14:10 UTC.',
+      'Impact: email delayed up to 70 minutes; ~6,000 password-reset and confirmation emails late.',
+      'Root cause: certificate not in the inventory, so neither renewal nor expiry alerts covered it.',
+    ],
+    followUp: {
+      summary: 'Add SMTP relay and all internal endpoints to the certificate inventory',
+      description: 'Scan internal endpoints for certificates and register every one in the inventory with expiry alerts.',
+    },
+  },
+];
+
 // ---------------------------------------------------------------------------
 
 // No project given: list projects so the user can pick one.
@@ -167,7 +234,7 @@ const taskType = pick('task') || incidentType;
 if (!incidentType) throw new Error(`No usable issue types in project ${projectKey}.`);
 console.log(`Using issue type: ${incidentType.name}`);
 
-const specs = createPast ? PAST_INCIDENTS : [MAIN_INCIDENT];
+const specs = createCert ? CERT_INCIDENTS : createPast ? PAST_INCIDENTS : [MAIN_INCIDENT];
 for (const spec of specs) {
   const key = await createIncident(spec);
   console.log(`Done: ${base}/browse/${key}\n`);
